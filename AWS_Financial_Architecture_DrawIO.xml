@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2024-08-18T20:00:00Z" agent="5.0" etag="abc123" version="1.0" type="device">
+  <diagram id="financial-data-platform" name="AWS Financial Transaction Platform">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        
+        <!-- TITLE -->
+        <mxCell id="title" value="AWS Financial Transaction Data Platform Architecture (with API Gateway)" style="text;html=1;fontSize=20;fontStyle=1;align=center;verticalAlign=middle;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="0" y="10" width="1400" height="40" as="geometry"/>
+        </mxCell>
+        
+        <!-- ====================== SOURCES LAYER ====================== -->
+        <!-- STREAMING SOURCES -->
+        <mxCell id="src-title-1" value="STREAMING SOURCES (Push)" style="text;html=1;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;fillColor=#FFE6CC;strokeColor=#FF9900;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="70" width="200" height="35" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="src-1" value="Payment Gateway&#10;(Webhook/REST)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5FF;strokeColor=#0277BD;strokeWidth=2;fontSize=11;align=center;" vertex="1" parent="1">
+          <mxGeometry x="20" y="115" width="160" height="60" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="src-2" value="Compliance Feed&#10;(Message Queue)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5FF;strokeColor=#0277BD;strokeWidth=2;fontSize=11;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="195" width="160" height="60" as="geometry"/>
+        </mxCell>
+        
+        <!-- BATCH SOURCES -->
+        <mxCell id="src-title-2" value="BATCH SOURCES (Pull)" style="text;html=1;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;fillColor=#FFE6CC;strokeColor=#FF9900;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="250" y="70" width="200" height="35" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="src-3" value="Bank API&#10;(Every 15 min)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5FF;strokeColor=#0277BD;strokeWidth=2;fontSize=11;align=center;" vertex="1" parent="1">
+          <mxGeometry x="250" y="115" width="160" height="60" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="src-4" value="Legacy DB&#10;(CDC/Hourly)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5FF;strokeColor=#0277BD;strokeWidth=2;fontSize=11;align=center;" vertex="1" parent="1">
+          <mxGeometry x="270" y="195" width="160" height="60" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="src-5" value="SFTP Partner&#10;(Daily)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5FF;strokeColor=#0277BD;strokeWidth=2;fontSize=11;align=center;" vertex="1" parent="1">
+          <mxGeometry x="290" y="275" width="160" height="60" as="geometry"/>
+        </mxCell>
+        
+        <!-- HISTORICAL SOURCES -->
+        <mxCell id="src-title-3" value="HISTORICAL" style="text;html=1;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;fillColor=#FFE6CC;strokeColor=#FF9900;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="530" y="70" width="200" height="35" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="src-6" value="Archive&#10;(Quarterly, 50M records)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5FF;strokeColor=#0277BD;strokeWidth=2;fontSize=11;align=center;" vertex="1" parent="1">
+          <mxGeometry x="530" y="115" width="160" height="60" as="geometry"/>
+        </mxCell>
+        
+        <!-- ====================== API GATEWAY LAYER ====================== -->
+        <mxCell id="apigw-container" value="AWS API GATEWAY - Secure Ingestion Entry Point&#10;TLS 1.2+ | API Key + OAuth2 + mTLS | WAF | Rate Limiting | Request Validation | CloudTrail Logging" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FF9900;strokeWidth=3;fontSize=11;align=left;verticalAlign=top;dashed=0;" vertex="1" parent="1">
+          <mxGeometry x="20" y="380" width="1360" height="120" as="geometry"/>
+        </mxCell>
+        
+        <!-- API Gateway Endpoints -->
+        <mxCell id="apigw-1" value="/transactions/stream (POST)&#10;• Auth: API Key + OAuth2&#10;• Schema: JSON validation&#10;• Rate: 10K req/sec&#10;→ Lambda" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#FF9900;strokeWidth=2;fontSize=9;align=left;" vertex="1" parent="1">
+          <mxGeometry x="40" y="400" width="220" height="90" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="apigw-2" value="/transactions/batch (POST)&#10;• Auth: API Key + IP Whitelist&#10;• Multipart: 100MB max&#10;• Rate: 1K req/min&#10;→ Lambda" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#FF9900;strokeWidth=2;fontSize=9;align=left;" vertex="1" parent="1">
+          <mxGeometry x="290" y="400" width="220" height="90" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="apigw-3" value="/validate-webhook (POST)&#10;• HMAC Signature verify&#10;• Timestamp check&#10;• Return: webhook_secret&#10;→ Lambda" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#FF9900;strokeWidth=2;fontSize=9;align=left;" vertex="1" parent="1">
+          <mxGeometry x="540" y="400" width="220" height="90" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="apigw-4" value="Presigned URLs (24hr)&#10;• Limited path scope&#10;• No AWS credentials needed&#10;• Bulk uploads for archive&#10;→ S3 Direct" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#FF9900;strokeWidth=2;fontSize=9;align=left;" vertex="1" parent="1">
+          <mxGeometry x="790" y="400" width="220" height="90" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="apigw-5" value="WAF Protection&#10;• SQL Injection block&#10;• XSS prevention&#10;• DDoS mitigation&#10;• Geo-blocking" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#FF9900;strokeWidth=2;fontSize=9;align=left;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="400" width="220" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- ====================== INGESTION LAYER ====================== -->
+        <mxCell id="ing-title" value="INGESTION LAYER" style="text;html=1;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;fillColor=#E8F5E9;strokeColor=#388E3C;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="540" width="1360" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- AWS Firehose -->
+        <mxCell id="firehose" value="AWS Firehose&#10;(Streaming)&#10;• Buffering: 60s | 128MB&#10;• Transform: Lambda&#10;• Format: Parquet/Snappy&#10;• Latency: 1-2 min" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;strokeColor=#388E3C;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="590" width="160" height="100" as="geometry"/>
+        </mxCell>
+        
+        <!-- AWS Lambda Fetchers -->
+        <mxCell id="lambda-fetch" value="AWS Lambda&#10;(Batch Fetcher)&#10;• API extracts&#10;• Pagination handling&#10;• Secrets Mgr for auth&#10;• Timeout: 15 min" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;strokeColor=#388E3C;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="240" y="590" width="160" height="100" as="geometry"/>
+        </mxCell>
+        
+        <!-- AWS DMS -->
+        <mxCell id="dms" value="AWS DMS&#10;(Database Replication)&#10;• CDC from RDS/Postgres&#10;• Parquet output&#10;• Continuous sync&#10;• Latency: ~1-5 min" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;strokeColor=#388E3C;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="440" y="590" width="160" height="100" as="geometry"/>
+        </mxCell>
+        
+        <!-- EventBridge -->
+        <mxCell id="eventbridge" value="AWS EventBridge&#10;(Orchestration)&#10;• Cron: Every 15 min&#10;• Cron: Daily (SFTP)&#10;• Triggers Lambda/DMS&#10;• SNS notifications" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;strokeColor=#388E3C;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="640" y="590" width="160" height="100" as="geometry"/>
+        </mxCell>
+        
+        <!-- AWS Glue (Historical) -->
+        <mxCell id="glue-hist" value="AWS Glue&#10;(Historical Load)&#10;• DPU: 100 (max)&#10;• Parallel: 50x workers&#10;• Duration: 10-15 min&#10;• Volume: 50M records" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;strokeColor=#388E3C;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="840" y="590" width="160" height="100" as="geometry"/>
+        </mxCell>
+        
+        <!-- S3 RAW (Bronze) -->
+        <mxCell id="s3-bronze" value="S3 BRONZE (Raw)&#10;s3://financial-lake-raw/&#10;• Parquet + Snappy&#10;• Partitions: source/dt/hour&#10;• 7-year retention&#10;• Immutable, encrypted" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9C4;strokeColor=#F57F17;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="590" width="180" height="100" as="geometry"/>
+        </mxCell>
+        
+        <!-- ====================== PROCESSING LAYER ====================== -->
+        <mxCell id="proc-title" value="PROCESSING & TRANSFORMATION (Step Functions Orchestrated)" style="text;html=1;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;fillColor=#F3E5F5;strokeColor=#7B1FA2;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="730" width="1360" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- Glue Dedup -->
+        <mxCell id="glue-dedup" value="Glue Job:&#10;Deduplication&#10;• Window function&#10;• Keep latest by timestamp&#10;• DPU: 10, Timeout: 30m" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8BBD0;strokeColor=#C2185B;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="780" width="150" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- Glue Standardize -->
+        <mxCell id="glue-std" value="Glue Job:&#10;Standardization&#10;• Type casting&#10;• PII masking&#10;• Schema normalization" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8BBD0;strokeColor=#C2185B;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="220" y="780" width="150" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- Glue Enrich -->
+        <mxCell id="glue-enrich" value="Glue Job:&#10;Enrichment&#10;• Customer data join&#10;• Currency conversion&#10;• Derived columns" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8BBD0;strokeColor=#C2185B;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="400" y="780" width="150" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- S3 Silver -->
+        <mxCell id="s3-silver" value="S3 SILVER&#10;(Standardized)&#10;• Dedup + Validated&#10;• PII Masked&#10;• Partitions: source/dt/type/status&#10;• 7-year retention" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9C4;strokeColor=#F57F17;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="600" y="780" width="160" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- Quality Checks -->
+        <mxCell id="glue-quality" value="Data Quality&#10;Checks&#10;(Great Expectations)&#10;• Schema compliance&#10;• Null checks&#10;• Range validation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8BBD0;strokeColor=#C2185B;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="810" y="780" width="150" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- Pass/Fail Decision -->
+        <mxCell id="quality-decision" value="PASS?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFCCBC;strokeColor=#D84315;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="805" width="60" height="60" as="geometry"/>
+        </mxCell>
+        
+        <!-- DLQ -->
+        <mxCell id="dlq" value="Dead-Letter Queue&#10;(S3 + SNS Alert)&#10;Manual review required" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFCDD2;strokeColor=#B71C1C;strokeWidth=2;fontSize=8;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="805" width="130" height="60" as="geometry"/>
+        </mxCell>
+        
+        <!-- S3 Gold Analytics -->
+        <mxCell id="s3-gold-analytics" value="S3 GOLD&#10;(Analytics)&#10;• Anonymized (hashed IDs)&#10;• Aggregated (daily/hourly)&#10;• Partitions: dt/currency/type&#10;• 2-year retention" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9C4;strokeColor=#F57F17;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="780" width="140" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- ====================== REAL-TIME PAYMENT PATH ====================== -->
+        <mxCell id="kinesis-stream" value="Amazon Kinesis Stream&#10;(24-hr retention)&#10;• Real-time fanout&#10;• Multi-consumer&#10;• Shards: 4 (auto-scale)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1976D2;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="920" width="160" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- Lambda Payment Publisher -->
+        <mxCell id="lambda-payment" value="Lambda:&#10;Payment Publisher&#10;• Real-time validation&#10;• Risk scoring&#10;• Timeout: 5 min&#10;• Latency: 1-2 min" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1976D2;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="240" y="920" width="160" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- S3 Gold Payments -->
+        <mxCell id="s3-gold-payments" value="S3 GOLD&#10;(Payments)&#10;• Ready-to-execute&#10;• Partitions: dt/status/priority&#10;• <5 min freshness&#10;• DynamoDB mirror" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9C4;strokeColor=#F57F17;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="440" y="920" width="160" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- DynamoDB -->
+        <mxCell id="dynamodb" value="Amazon DynamoDB&#10;(Current State)&#10;• <10ms read latency&#10;• TTL: 30 days auto-delete&#10;• On-demand scaling&#10;• Cost: $200-300/m" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1976D2;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="640" y="920" width="160" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- SQS Queue -->
+        <mxCell id="sqs" value="Amazon SQS&#10;(Payment Queue)&#10;• Visibility: 60 sec&#10;• DLQ: payment_dlq&#10;• Max retry: 3x&#10;• FIFO (optional)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1976D2;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="840" y="920" width="160" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- Payment Processor -->
+        <mxCell id="payment-exec" value="Payment Execution&#10;System (External)&#10;• Subscribe to SQS&#10;• Execute transfer&#10;• Send receipt → SNS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;strokeColor=#388E3C;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="920" width="160" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- ====================== ANALYTICS CONSUMPTION ====================== -->
+        <mxCell id="athena" value="Amazon Athena&#10;(SQL Queries)&#10;• Query S3 Gold&#10;• Cost: $0.005/GB scanned&#10;• Ad-hoc analytics" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#00897B;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="920" width="140" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- QuickSight -->
+        <mxCell id="quicksight" value="Amazon QuickSight&#10;(BI Dashboards)&#10;• 50-200 users&#10;• Connected to Athena&#10;• Hourly refresh" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#00897B;strokeWidth=2;fontSize=9;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="1050" width="140" height="90" as="geometry"/>
+        </mxCell>
+        
+        <!-- ====================== CONNECTIONS ====================== -->
+        
+        <!-- Sources to API Gateway -->
+        <mxCell id="conn1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#FF9900;strokeWidth=2;" edge="1" parent="1" source="src-1" target="apigw-container">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#FF9900;strokeWidth=2;" edge="1" parent="1" source="src-2" target="apigw-container">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#FF9900;strokeWidth=2;" edge="1" parent="1" source="src-3" target="apigw-container">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#FF9900;strokeWidth=2;" edge="1" parent="1" source="src-4" target="apigw-container">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#FF9900;strokeWidth=2;" edge="1" parent="1" source="src-5" target="apigw-container">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#FF9900;strokeWidth=2;" edge="1" parent="1" source="src-6" target="apigw-container">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <!-- API Gateway to Ingestion -->
+        <mxCell id="conn7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#388E3C;strokeWidth=2;" edge="1" parent="1" source="apigw-1" target="firehose">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#388E3C;strokeWidth=2;" edge="1" parent="1" source="apigw-2" target="lambda-fetch">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#388E3C;strokeWidth=2;" edge="1" parent="1" source="eventbridge" target="dms">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#388E3C;strokeWidth=2;" edge="1" parent="1" source="apigw-4" target="glue-hist">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <!-- All Ingestion to Bronze -->
+        <mxCell id="conn11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#F57F17;strokeWidth=2;" edge="1" parent="1" source="firehose" target="s3-bronze">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#F57F17;strokeWidth=2;" edge="1" parent="1" source="lambda-fetch" target="s3-bronze">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#F57F17;strokeWidth=2;" edge="1" parent="1" source="dms" target="s3-bronze">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#F57F17;strokeWidth=2;" edge="1" parent="1" source="glue-hist" target="s3-bronze">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <!-- Bronze to Processing -->
+        <mxCell id="conn15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#C2185B;strokeWidth=2;" edge="1" parent="1" source="s3-bronze" target="glue-dedup">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <!-- Processing Pipeline -->
+        <mxCell id="conn16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#C2185B;strokeWidth=2;" edge="1" parent="1" source="glue-dedup" target="glue-std">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn17" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#C2185B;strokeWidth=2;" edge="1" parent="1" source="glue-std" target="glue-enrich">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn18" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#C2185B;strokeWidth=2;" edge="1" parent="1" source="glue-enrich" target="s3-silver">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <!-- Silver to Quality Checks -->
+        <mxCell id="conn19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#C2185B;strokeWidth=2;" edge="1" parent="1" source="s3-silver" target="glue-quality">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <!-- Quality to Decision -->
+        <mxCell id="conn20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D84315;strokeWidth=2;label=PASS" edge="1" parent="1" source="glue-quality" target="quality-decision">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <!-- Fail to DLQ -->
+        <mxCell id="conn21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#B71C1C;strokeWidth=2;label=FAIL" edge="1" parent="1" source="quality-decision" target="dlq">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="sourcePoint" x="1040" y="845"/>
+            <mxPoint as="targetPoint" x="1100" y="845"/>
+          </mxGeometry>
+        </mxCell>
+        
+        <!-- Pass to Gold -->
+        <mxCell id="conn22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#F57F17;strokeWidth=2;" edge="1" parent="1" source="quality-decision" target="s3-gold-analytics">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="sourcePoint" x="1040" y="825"/>
+            <mxPoint as="targetPoint" x="1250" y="825"/>
+          </mxGeometry>
+        </mxCell>
+        
+        <!-- Real-time Payment Path -->
+        <mxCell id="conn23" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1976D2;strokeWidth=2;" edge="1" parent="1" source="firehose" target="kinesis-stream">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1976D2;strokeWidth=2;" edge="1" parent="1" source="kinesis-stream" target="lambda-payment">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn25" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1976D2;strokeWidth=2;" edge="1" parent="1" source="lambda-payment" target="s3-gold-payments">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn26" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1976D2;strokeWidth=2;" edge="1" parent="1" source="s3-gold-payments" target="dynamodb">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn27" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1976D2;strokeWidth=2;" edge="1" parent="1" source="dynamodb" target="sqs">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn28" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1976D2;strokeWidth=2;" edge="1" parent="1" source="sqs" target="payment-exec">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <!-- Analytics Path -->
+        <mxCell id="conn29" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#00897B;strokeWidth=2;" edge="1" parent="1" source="s3-gold-analytics" target="athena">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="conn30" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#00897B;strokeWidth=2;" edge="1" parent="1" source="athena" target="quicksight">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        
+        <!-- ====================== CROSS-CUTTING (Side Panel) ====================== -->
+        
+        <!-- Security -->
+        <mxCell id="sec-title" value="🔒 SECURITY" style="text;html=1;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;fillColor=#FFCCBC;strokeColor=#D84315;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="1200" width="150" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="sec-content" value="• IAM: Least-privilege roles&#10;• Lake Formation: Row/Column&#10;• KMS: Encryption at rest&#10;• TLS 1.2+: In transit&#10;• Secrets Mgr: Credentials&#10;• CloudTrail: API audit&#10;• VPC Endpoints: Private" style="text;html=1;fontSize=8;align=left;verticalAlign=top;fillColor=#FFE0B2;strokeColor=#E65100;rounded=1;padding=8;" vertex="1" parent="1">
+          <mxGeometry x="20" y="1240" width="150" height="120" as="geometry"/>
+        </mxCell>
+        
+        <!-- Governance -->
+        <mxCell id="gov-title" value="📊 GOVERNANCE" style="text;html=1;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;fillColor=#E1BEE7;strokeColor=#6A1B9A;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="190" y="1200" width="150" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="gov-content" value="• Glue Catalog: Metadata&#10;• DataZone: Asset discovery&#10;• Column lineage: Tracing&#10;• Schema versioning&#10;• Data ownership&#10;• Access audit logs&#10;• Compliance workflows" style="text;html=1;fontSize=8;align=left;verticalAlign=top;fillColor=#F3E5F5;strokeColor=#4A148C;rounded=1;padding=8;" vertex="1" parent="1">
+          <mxGeometry x="190" y="1240" width="150" height="120" as="geometry"/>
+        </mxCell>
+        
+        <!-- Monitoring -->
+        <mxCell id="mon-title" value="📈 MONITORING" style="text;html=1;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;fillColor=#B3E5FC;strokeColor=#01579B;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="360" y="1200" width="150" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="mon-content" value="• CloudWatch: Metrics/Logs&#10;• CloudTrail: API audit&#10;• X-Ray: Distributed tracing&#10;• Data quality score&#10;• Pipeline latency&#10;• SLA compliance&#10;• Alert thresholds" style="text;html=1;fontSize=8;align=left;verticalAlign=top;fillColor=#E0F2F1;strokeColor=#004D40;rounded=1;padding=8;" vertex="1" parent="1">
+          <mxGeometry x="360" y="1240" width="150" height="120" as="geometry"/>
+        </mxCell>
+        
+        <!-- Key Metrics -->
+        <mxCell id="metrics-title" value="📊 KEY METRICS" style="text;html=1;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;fillColor=#F8BBD0;strokeColor=#880E4F;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="530" y="1200" width="150" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="metrics-content" value="• Volume: 3-5M tx/day&#10;• Streaming: 40% (600GB/d)&#10;• Batch: 60% (4.3TB/d)&#10;• Latency: 5-15 min (pay)&#10;• Freshness: 1 hr (analytics)&#10;• Availability: 99.9%&#10;• Cost: &lt;$10K/month" style="text;html=1;fontSize=8;align=left;verticalAlign=top;fillColor=#FCE4EC;strokeColor=#430E0E;rounded=1;padding=8;" vertex="1" parent="1">
+          <mxGeometry x="530" y="1240" width="150" height="120" as="geometry"/>
+        </mxCell>
+        
+        <!-- Compliance -->
+        <mxCell id="comp-title" value="✅ COMPLIANCE" style="text;html=1;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;fillColor=#C8E6C9;strokeColor=#1B5E20;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="700" y="1200" width="150" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="comp-content" value="• PCI-DSS Level 3&#10;• GDPR compliant&#10;• 7-year retention&#10;• PII protection (mask/anon)&#10;• Audit trail (CloudTrail)&#10;• Access logging&#10;• Data residency controls" style="text;html=1;fontSize=8;align=left;verticalAlign=top;fillColor=#E8F5E9;strokeColor=#003300;rounded=1;padding=8;" vertex="1" parent="1">
+          <mxGeometry x="700" y="1240" width="150" height="120" as="geometry"/>
+        </mxCell>
+        
+        <!-- Performance -->
+        <mxCell id="perf-title" value="⚡ PERFORMANCE" style="text;html=1;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;fillColor=#FFE0B2;strokeColor=#E65100;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="870" y="1200" width="150" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="perf-content" value="• Parquet + Snappy: 35%&#10;• Predicate pushdown: 90%&#10;• Query optimization&#10;• Partition pruning&#10;• Auto-scaling (2-100 DPU)&#10;• Concurrent Athena: 100+&#10;• <10ms DynamoDB reads" style="text;html=1;fontSize=8;align=left;verticalAlign=top;fillColor=#FFF3E0;strokeColor=#BF360C;rounded=1;padding=8;" vertex="1" parent="1">
+          <mxGeometry x="870" y="1240" width="150" height="120" as="geometry"/>
+        </mxCell>
+        
+        <!-- Error Handling -->
+        <mxCell id="err-title" value="⚠️ ERROR HANDLING" style="text;html=1;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;fillColor=#FFCDD2;strokeColor=#B71C1C;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="1200" width="150" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="err-content" value="• DLQ: Failed records&#10;• SNS alerts: Notifications&#10;• Retry logic: 2-3 attempts&#10;• Step Functions: Rollback&#10;• Manual review process&#10;• Idempotent reprocessing&#10;• Root cause analysis" style="text;html=1;fontSize=8;align=left;verticalAlign=top;fillColor=#FFEBEE;strokeColor=#C62828;rounded=1;padding=8;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="1240" width="150" height="120" as="geometry"/>
+        </mxCell>
+        
+        <!-- Cost Optimization -->
+        <mxCell id="cost-title" value="💰 COST OPTIMIZED" style="text;html=1;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;fillColor=#C8E6C9;strokeColor=#1B5E20;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="1210" y="1200" width="150" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="cost-content" value="• Serverless (pay per use)&#10;• S3 tiering (Glacier 90d)&#10;• Parquet (90% compression)&#10;• Auto-scaling DPU&#10;• On-demand DynamoDB&#10;• 60% vs Redshift&#10;• Cost: $3.6-5.3K/month" style="text;html=1;fontSize=8;align=left;verticalAlign=top;fillColor=#E8F5E9;strokeColor=#003300;rounded=1;padding=8;" vertex="1" parent="1">
+          <mxGeometry x="1210" y="1240" width="150" height="120" as="geometry"/>
+        </mxCell>
+        
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
