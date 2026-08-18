@@ -1,0 +1,578 @@
+---
+NOTE: This is a placeholder. The actual PowerPoint will be created using Python with python-pptx library.
+Please see the detailed architecture diagrams and content below.
+---
+
+SLIDE 1: Executive Summary & Key Metrics
+==========================================
+
+Title: AWS Financial Transaction Data Platform
+Subtitle: Multi-Modal Ingestion | Real-Time & Batch | Serverless Architecture
+
+Key Metrics (4-column layout):
+┌─────────────────┬─────────────────┬─────────────────┬─────────────────┐
+│ Data Volume     │ Latency         │ Availability    │ Compliance      │
+├─────────────────┼─────────────────┼─────────────────┼─────────────────┤
+│ 3-5M tx/day     │ 5-15 min        │ 99.9% SLA       │ PCI-DSS         │
+│ 40% Streaming   │ (Payments)      │                 │ GDPR Ready      │
+│ 60% Batch       │ 1 hour          │                 │ 7-year Retain   │
+│                 │ (Analytics)     │                 │                 │
+└─────────────────┴─────────────────┴─────────────────┴─────────────────┘
+
+Core Architecture:
+  Sources (Streaming + Batch) 
+     ↓ (AWS Firehose, Lambda, DMS, Glue)
+  Bronze Layer (Raw S3)
+     ↓ (Immutable, 7-year retention)
+  Silver Layer (Standardized S3)
+     ↓ (Glue Jobs - Dedup, Validation, Enrichment)
+  Gold Layer (Curated S3)
+     ├─ Analytics Dataset (Anonymized)
+     └─ Payments Dataset (Real-time ready)
+     ↓
+  Consumption (Athena + QuickSight | Payment System | DynamoDB)
+
+
+SLIDE 2: End-to-End Architecture Diagram
+==========================================
+
+Title: Complete Data Flow Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    FINANCIAL TRANSACTION DATA PLATFORM                      │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+SOURCES (5-10 heterogeneous systems)
+│
+├─ Streaming:                  ├─ Batch:                  ├─ Historical:
+│  • Payment Gateway (Push)    │  • Bank API (Pull)       │  • Archive (Quarterly)
+│  • Compliance Feed (Push)    │  • Legacy DB (CDC)       │  • Bulk import
+│  • Message Queues            │  • SFTP Partner          │  • One-time loads
+│
+▼                             ▼                           ▼
+┌──────────────────┐   ┌──────────────────┐   ┌──────────────────┐
+│ AWS Firehose     │   │ AWS DMS / Glue   │   │ AWS Glue Job     │
+│ + Lambda         │   │ + Lambda         │   │ Parallel Load    │
+│ (Real-time)      │   │ (15 min cadence) │   │ (Parallel 50x)   │
+└────────┬─────────┘   └────────┬─────────┘   └────────┬─────────┘
+         │                       │                      │
+         └───────────────────────┼──────────────────────┘
+                                 │
+                                 ▼
+            ┌──────────────────────────────────────────┐
+            │   BRONZE LAYER - RAW DATA LAKE           │
+            │   S3: s3://financial-lake-raw/           │
+            │   ├─ Format: Parquet (Snappy)           │
+            │   ├─ Partitions: source/dt/hour         │
+            │   ├─ Retention: 7 years                 │
+            │   ├─ Encryption: SSE-S3 / KMS           │
+            │   ├─ Glue Catalog: Auto-indexed         │
+            │   └─ Size: ~600GB/day (streaming)       │
+            │       + ~4.3TB/day (batch)              │
+            └────────────┬─────────────────────────────┘
+                         │ EventBridge trigger
+                         │
+            ┌────────────▼──────────────────────────────┐
+            │   AWS STEP FUNCTIONS ORCHESTRATION        │
+            │   Workflow: Validate → Transform → QA → Publish
+            │   ├─ Error handling & retries             │
+            │   ├─ Parallel processing                  │
+            │   └─ 15-45 min total duration             │
+            └────────────┬──────────────────────────────┘
+                         │
+        ┌────────────────┼────────────────┐
+        ▼                ▼                ▼
+    ┌────────────┐  ┌────────────┐  ┌────────────┐
+    │ Dedup      │  │ Schema Val │  │ Enrich     │
+    │ Glue Job   │  │ (Glue Cat) │  │ Glue Job   │
+    │ 10 DPU     │  │            │  │ 10 DPU     │
+    └────────┬───┘  └────────┬───┘  └────────┬───┘
+             └────────────────┼────────────────┘
+                              ▼
+            ┌──────────────────────────────────────────┐
+            │   SILVER LAYER - STANDARDIZED            │
+            │   S3: s3://financial-lake-standardized/  │
+            │   ├─ Format: Parquet (Snappy)           │
+            │   ├─ Partitions: source/dt/tx_type/status
+            │   ├─ Deduped & Validated                │
+            │   ├─ PII Masked                         │
+            │   ├─ Data Quality Flags                 │
+            │   └─ Glue Catalog: Registered          │
+            └────────────┬─────────────────────────────┘
+                         │
+        ┌────────────────┼────────────────┐
+        ▼                                 ▼
+    ┌─────────────────────┐   ┌──────────────────────┐
+    │ Glue Job: Analytics │   │ Lambda: Payments     │
+    │ Aggregations        │   │ Execution Publisher  │
+    │ • Hourly summaries  │   │ • Real-time parsing  │
+    │ • Daily aggregates  │   │ • Risk scoring       │
+    │ • PII anonymized    │   │ • Duplicate check    │
+    │ 15 DPU              │   │ • Timeout: 5 min     │
+    └────────┬────────────┘   └────────┬─────────────┘
+             │                         │
+             ▼                         ▼
+    ┌─────────────────────┐   ┌──────────────────────┐
+    │ GOLD - ANALYTICS    │   │ GOLD - PAYMENTS      │
+    │ S3 Curated/         │   │ S3 Curated/Payments  │
+    │ Analytics/          │   │ /dt/status/priority  │
+    │ • Anonymized        │   │ + DynamoDB (current) │
+    │ • Aggregated        │   │ + SQS queue          │
+    │ • Ready for BI      │   │ + Kinesis stream     │
+    │ • 2-year retention  │   │ • <5 min freshness   │
+    └────────┬────────────┘   └────────┬─────────────┘
+             │                         │
+        ┌────┴──────────┬──────────────┴────┐
+        ▼               ▼                   ▼
+    ┌────────────┐  ┌────────────┐  ┌───────────────┐
+    │ Amazon     │  │ QuickSight │  │ Payment       │
+    │ Athena     │  │ Dashboards │  │ Processor     │
+    │ SQL Query  │  │ BI/Reports │  │ System        │
+    │ Ad-hoc     │  │ 50-200     │  │ Execution     │
+    │ Analytics  │  │ users      │  │ Engine        │
+    └────────────┘  └────────────┘  └───────────────┘
+
+
+CROSS-CUTTING CONCERNS (All Layers):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+SECURITY & GOVERNANCE                MONITORING & QUALITY
+├─ AWS IAM: Least privilege          ├─ CloudWatch: Metrics & Logs
+├─ AWS Lake Formation: Row-level     ├─ CloudTrail: API audit
+├─ AWS Secrets Manager: Credentials  ├─ Data Quality: Schema validation
+├─ AWS KMS: Encryption at rest       ├─ Anomaly Detection
+├─ VPC Endpoints: Private access     ├─ SNS Alerts: Failures
+└─ Audit Logging: All access         └─ X-Ray: Distributed tracing
+
+CI/CD & INFRASTRUCTURE               ORCHESTRATION & SCHEDULING
+├─ Terraform: IaC (Dev/Stage/Prod)   ├─ AWS Step Functions: Workflows
+├─ GitHub: Version control           ├─ EventBridge: Cron triggers
+├─ AWS CodePipeline: Automation      ├─ Glue Workflows: ETL orchestration
+├─ AWS CodeBuild: Testing & deploy   ├─ SNS/SQS: Async messaging
+└─ Parameter Store: Config mgmt      └─ Dead-Letter Queues: Error handling
+```
+
+**Why This Architecture?**
+- ✅ Fully serverless (no infrastructure management)
+- ✅ Auto-scaling for 1-10M transactions/day
+- ✅ Multi-modal ingestion (streaming + batch + historical)
+- ✅ Immutable data lake with audit trail
+- ✅ PCI-DSS compliant with encryption
+- ✅ Sub-$10K/month operational cost
+
+
+SLIDE 3: Ingestion & Processing Strategy
+==========================================
+
+Title: Multi-Modal Ingestion & Real-Time Processing
+
+┌─────────────────────────────────────────────────────────────────┐
+│ INGESTION PATTERNS                                              │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│ STREAMING (40% volume - Real-time)                             │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━                               │
+│ Sources: Payment Gateway (Webhook), Compliance Feed (Queue)    │
+│                                                                 │
+│ Flow:                                                           │
+│ Webhook → AWS Firehose → Lambda Transform → S3 Bronze          │
+│  (Push)      (Buffering)    (Validation)     (Parquet)         │
+│   │              │              │                 │            │
+│   └──────────────┴──────────────┴─────────────────┘            │
+│            1-2 minutes latency                                  │
+│                  ↓                                              │
+│          AWS Kinesis Stream                                     │
+│   (24-hour retention, multi-consumer)                          │
+│                  ↓                                              │
+│        Payment Processor (1-2 min)                             │
+│          DynamoDB + SQS                                         │
+│                                                                 │
+│ BATCH (60% volume - Scheduled)                                 │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━                                 │
+│ Sources: Bank API (Pull), Legacy DB (CDC), SFTP (Daily)       │
+│                                                                 │
+│ Flow:                                                           │
+│ EventBridge Cron (every 15 min / daily)                        │
+│        ↓                                                        │
+│ Lambda API Fetcher / AWS DMS CDC / SFTP Downloader            │
+│        ↓                                                        │
+│ S3 Bronze (Raw Parquet)                                        │
+│        ↓                                                        │
+│ Step Functions Orchestration                                   │
+│        ↓                                                        │
+│ Parallel Glue Jobs (Dedup + Standardize + Validate)           │
+│        ↓                                                        │
+│ Data Quality Checks (Great Expectations)                       │
+│        ↓                                                        │
+│ S3 Silver (Standardized)                                       │
+│        ↓                                                        │
+│ Glue Aggregation Job → S3 Gold (Analytics)                     │
+│                                                                 │
+│ Total latency: 15-45 minutes (SLA met)                         │
+│                                                                 │
+│ HISTORICAL (Quarterly - One-time loads)                        │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━                           │
+│ Source: Archive (50M records, 75GB quarterly)                  │
+│ Glue Job: Parallel load (100 DPU) → 10-15 min                 │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+
+TRANSFORMATION STRATEGY: ELT (Extract-Load-Transform)
+┌─────────────────────────────────────────────────────────────────┐
+│ Layer  │ Input         │ Output        │ Processing            │
+├────────┼───────────────┼───────────────┼──────────────────────┤
+│ Bronze │ Raw (multiple │ Parquet       │ Auto-partitioned     │
+│        │ formats)      │ (Snappy)      │ Immutable (7y)       │
+│        │               │               │                      │
+│ Silver │ Bronze (all   │ Standardized  │ Glue Jobs:           │
+│        │ sources)      │ Parquet       │ • Deduplication      │
+│        │               │               │ • Type casting       │
+│        │               │               │ • PII masking        │
+│        │               │               │ • Data validation    │
+│        │               │               │ • Enrichment         │
+│        │               │               │                      │
+│ Gold   │ Silver        │ Aggregated    │ Glue/Lambda:         │
+│        │               │ Parquet       │ • Anonymization      │
+│        │               │ + JSON        │ • Aggregations       │
+│        │               │               │ • Lineage tracking   │
+│        │               │               │ • Partitioned for QA │
+└────────┴───────────────┴───────────────┴──────────────────────┘
+
+GLUE JOBS CHARACTERISTICS:
+  • Language: Python (PySpark 3)
+  • Worker: G.2X (1 DPU = 0.5 executor)
+  • DPU Range: 2-100 (auto-scaling)
+  • Timeout: 30-45 min per job
+  • Retry: Automatic 2x
+  • Parallelism: 500+ tasks
+  • Compression: Snappy (fast, 35% ratio)
+
+KEY FEATURES:
+  ✓ Serverless (no infrastructure)
+  ✓ Native Glue Catalog integration
+  ✓ Schema evolution support
+  ✓ Incremental processing
+  ✓ Error handling with DLQ
+
+
+SLIDE 4: Security, Governance & Data Quality
+==============================================
+
+Title: Enterprise-Grade Security, Governance & Quality Framework
+
+┌─────────────────────────────────────────────────────────────────┐
+│ SECURITY ARCHITECTURE                                           │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│ ACCESS CONTROL (IAM + Lake Formation)                          │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━                          │
+│ Layer 1: IAM (Coarse-grained)                                  │
+│   ├─ Ingestion Team: s3:PutObject on /raw/                    │
+│   ├─ Processing Team: s3:GetObject on /raw/, /standardized/   │
+│   ├─ Analytics Team: s3:GetObject on /curated/analytics/      │
+│   └─ Admin Team: All permissions                              │
+│                                                                 │
+│ Layer 2: Lake Formation (Fine-grained)                        │
+│   ├─ Row-level security: WHERE customer_id = ${aws:username} │
+│   ├─ Column-level security: Hide PII columns from analysts    │
+│   ├─ Data Catalog: Centralized governance                     │
+│   └─ Access Audit: All queries logged                         │
+│                                                                 │
+│ ENCRYPTION                                                      │
+│ ━━━━━━━━━━                                                      │
+│ At Rest:                                                        │
+│   • S3 Buckets: SSE-S3 (default) OR KMS-managed              │
+│   • DynamoDB: AWS-managed encryption                          │
+│   • RDS (Legacy DB): Multi-AZ encrypted                       │
+│                                                                 │
+│ In Transit:                                                     │
+│   • TLS 1.2+ for all API calls                                │
+│   • VPC Endpoints: PrivateLink (no internet)                  │
+│   • Kinesis: Encryption enabled                               │
+│                                                                 │
+│ CREDENTIAL MANAGEMENT                                          │
+│ ━━━━━━━━━━━━━━━━━━━━                                          │
+│ AWS Secrets Manager:                                           │
+│   ├─ API keys (Bank API, SFTP, etc.)                         │
+│   ├─ Database credentials (RDS, DMS)                         │
+│   ├─ Auto-rotation: Every 30 days                            │
+│   ├─ Audit trail: CloudTrail logs                            │
+│   └─ Cost: $0.40/secret/month                                │
+│                                                                 │
+│ AUDIT & COMPLIANCE                                             │
+│ ━━━━━━━━━━━━━━━━━                                             │
+│ CloudTrail:                                                     │
+│   ├─ Captures ALL API calls (S3, Glue, Lambda, IAM, etc.)   │
+│   ├─ Logs stored in S3 with versioning                       │
+│   ├─ CloudWatch integration for alerting                     │
+│   ├─ Retention: 1 year (S3) + archive to Glacier             │
+│   └─ Required for: PCI-DSS, GDPR, SOX compliance             │
+│                                                                 │
+│ VPC Security:                                                   │
+│   ├─ Private subnets for Glue jobs                           │
+│   ├─ VPC Endpoints (S3, Glue, Secrets Manager)              │
+│   ├─ Security Groups: Restrict outbound traffic              │
+│   └─ No internet exposure                                     │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│ GOVERNANCE & DATA LINEAGE                                       │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│ AWS GLUE DATA CATALOG                                          │
+│ ━━━━━━━━━━━━━━━━━━━━━━                                        │
+│ Database: financial_lake                                       │
+│   ├─ Table: transactions_raw (Bronze)                         │
+│   │  ├─ Columns: 15 (tx_id, amount, timestamp, ...)          │
+│   │  ├─ Partitions: source/dt/hour                           │
+│   │  ├─ Retention: 7 years                                    │
+│   │  ├─ Format: Parquet (Snappy)                             │
+│   │  ├─ Location: s3://financial-lake-raw/                   │
+│   │  ├─ Data Quality Score: 99%                              │
+│   │  └─ Last Updated: Auto-updated after each Glue job      │
+│   │                                                            │
+│   ├─ Table: transactions_standardized (Silver)               │
+│   │  ├─ Upstream: transactions_raw                           │
+│   │  ├─ Transformations Applied:                            │
+│   │  │  ├─ Deduplication (window function)                   │
+│   │  │  ├─ Type casting (string → decimal)                   │
+│   │  │  ├─ PII masking (account numbers)                     │
+│   │  │  ├─ Data validation (99% pass rate)                   │
+│   │  │  └─ Enrichment (customer data join)                   │
+│   │  ├─ Columns: 20 (standardized schema)                    │
+│   │  ├─ Partitions: source/dt/tx_type/status                │
+│   │  └─ SLA Latency: 15 minutes from raw                     │
+│   │                                                            │
+│   └─ Table: daily_transaction_summary (Gold-Analytics)       │
+│      ├─ Upstream: transactions_standardized                  │
+│      ├─ Aggregations:                                        │
+│      │  ├─ SUM(amount) by currency, tx_type, status         │
+│      │  ├─ COUNT(*) of transactions                         │
+│      │  ├─ COUNT(DISTINCT sender_id) as unique senders      │
+│      │  └─ Refresh: Hourly at 23:00 UTC                     │
+│      ├─ PII Level: Anonymized (hashed IDs)                  │
+│      └─ Retention: 2 years                                   │
+│                                                                 │
+│ COLUMN-LEVEL LINEAGE (DataZone / Catalog)                    │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━                       │
+│ daily_summary.total_amount                                    │
+│   ← transactions_standardized.amount                          │
+│      ← transactions_raw.amount                                │
+│      Transformation: SUM(amount) GROUP BY dt, currency       │
+│      Job: aggregate-for-analytics                            │
+│      Updated: 2024-08-18 23:00:00Z                           │
+│                                                                 │
+│ AWS DATAZONE (Recommended)                                    │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━                                   │
+│ Use Cases:                                                      │
+│   ├─ Self-service data discovery                             │
+│   ├─ Data asset cataloging                                   │
+│   ├─ Business glossary mapping                               │
+│   ├─ Data sharing across teams                               │
+│   └─ Governance workflows                                     │
+│                                                                 │
+│ Features:                                                       │
+│   ├─ Domain-based organization                               │
+│   ├─ Asset publishing/subscription                           │
+│   ├─ Data quality monitoring                                 │
+│   ├─ Lineage visualization                                   │
+│   └─ Cost: $0.10 per asset per month                         │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│ DATA QUALITY FRAMEWORK                                          │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│ VALIDATION CHECKS (Using Great Expectations + Glue)           │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━           │
+│                                                                 │
+│ Check Type         │ Rule                │ Action on Fail     │
+│ ━━━━━━━━━━━━━━━━━┼────────────────────┼────────────────────│
+│ Schema Compliance  │ All columns exist   │ → Dead-Letter Queue│
+│ Type Validation    │ amount is numeric   │ + SNS Alert        │
+│ Null Checks        │ tx_id not null      │ + Manual Review    │
+│ Range Validation   │ amount: 0.01-10M    │ + Quarantine       │
+│ Referential Int.   │ account in master   │                    │
+│ Business Rules     │ sender ≠ recipient  │                    │
+│ Freshness          │ timestamp ≤ now     │                    │
+│ Completeness       │ > 99% records OK    │                    │
+│                                                                 │
+│ MONITORING DASHBOARD                                           │
+│ ━━━━━━━━━━━━━━━━━━━━                                          │
+│ CloudWatch Metrics:                                            │
+│   ├─ data_quality_score: (passing_records / total) × 100      │
+│   ├─ validation_failure_rate: % records failing checks        │
+│   ├─ pipeline_latency: Time from raw to standardized          │
+│   ├─ duplicate_detection_rate: % duplicates found             │
+│   └─ sla_compliance: % batches meeting latency SLA            │
+│                                                                 │
+│ Alerts (SNS):                                                  │
+│   ├─ Quality score < 95% → Page on-call engineer             │
+│   ├─ Latency > 30 min → Escalate to tech lead                │
+│   ├─ Data freshness > 2 hours → Alert analytics team         │
+│   └─ Dead-letter queue > 1000 records → Incident response    │
+│                                                                 │
+│ Manual Review Process:                                         │
+│   ├─ Failed records → S3 DLQ (/dlq/ partition)                │
+│   ├─ Email: Data owner with root cause analysis              │
+│   ├─ Action: Fix source / adjust rule / approve               │
+│   └─ Reprocessing: Manual trigger after fix                   │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+
+
+SLIDE 5: Interview Q&A & Key Design Decisions
+==============================================
+
+Title: Key Design Decisions & Interview Talking Points
+
+┌─────────────────────────────────────────────────────────────────┐
+│ WHY THIS ARCHITECTURE?                                          │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│ Q1: Why Firehose for streaming instead of direct Kinesis?     │
+│ ────────────────────────────────────────────────────────        │
+│ A: Firehose is fully managed:                                  │
+│    • Auto-batches to S3 (no manual buffering)                 │
+│    • Built-in Lambda transformation                           │
+│    • Lower operational complexity                             │
+│    • Cost: $0.04/M records vs Kinesis $0.36/M shard-hour     │
+│    Trade-off: Can't do sub-second latency (1+ min buffer)    │
+│                                                                 │
+│ Q2: Why Glue ETL instead of Lambda for transformation?        │
+│ ────────────────────────────────────────────────────           │
+│ A: Glue is purpose-built for ETL:                             │
+│    • PySpark (distributed, 50x faster than single-threaded)  │
+│    • Auto-scaling (2-100 DPU, no config needed)              │
+│    • Native Glue Catalog integration                         │
+│    • Fault tolerance & retries built-in                      │
+│    Trade-off: Slower startup (~1-2 min), not real-time      │
+│    Use Lambda only for: <100KB payloads, <5 min processing   │
+│                                                                 │
+│ Q3: Why ELT (Extract-Load-Transform) vs ETL?                 │
+│ ────────────────────────────────────────────                 │
+│ A: ELT is modern & better for data lakes:                    │
+│    • Load raw data first (immutable source of truth)         │
+│    • Transform in-place on S3 (cheaper than staging area)    │
+│    • Can re-run transformations (easy replay/correction)     │
+│    • Better auditability (raw always available)              │
+│    • Faster ingestion (don't wait for transform)             │
+│                                                                 │
+│ Q4: Why Step Functions for orchestration vs Airflow/Glue?    │
+│ ──────────────────────────────────────────────              │
+│ A: Step Functions is serverless & AWS-native:                │
+│    • Fully managed (no infrastructure)                       │
+│    • Native error handling & retries                         │
+│    • Visual workflow builder                                 │
+│    • Integrates with all AWS services                        │
+│    • $25/M state transitions (~$100/month for typical)      │
+│    Trade-off: Limited scheduling (use EventBridge instead)   │
+│    Airflow better if: Need complex scheduling, multi-cloud   │
+│                                                                 │
+│ Q5: Why Parquet + Snappy not CSV + GZIP?                     │
+│ ──────────────────────────────────────                       │
+│ A: Parquet is columnar, optimized for analytics:            │
+│    • Compression: Snappy 35% (fast), GZIP 50% (slow)       │
+│    • Query performance: 90% reduction (predicate pushdown)   │
+│    • Columnar: Only read needed columns (not entire rows)    │
+│    • Schema evolution: Easier (type info built-in)           │
+│    • Cost: Athena 90% cheaper (scan less data)               │
+│    Trade-off: Parquet slower for row-oriented queries        │
+│                                                                 │
+│ Q6: Why S3 data lake vs Redshift Data Warehouse?             │
+│ ────────────────────────────────────────────────              │
+│ A: S3 is better for this use case:                           │
+│    • Cost: S3 $0.023/GB vs Redshift $1K+/month minimum       │
+│    • Flexibility: Add new sources without schema changes     │
+│    • Scale: 100+ concurrent queries with Athena              │
+│    • Governance: Lake Formation for row/column-level control │
+│    • 7-year retention: Athena + S3 Glacier (cheap)          │
+│    Use Redshift if: Need sub-second OLAP, complex joins      │
+│                                                                 │
+│ Q7: Why DynamoDB for payments (not RDS)?                     │
+│ ────────────────────────────────────────                     │
+│ A: DynamoDB for real-time lookups & state:                   │
+│    • Latency: <10ms read (vs RDS 50-100ms)                   │
+│    • Scaling: Auto-scale (handle spikes automatically)       │
+│    • Cost: On-demand pricing (pay only for what you use)     │
+│    • Durability: Replicated across 3 AZs                     │
+│    • TTL: Auto-delete old payment records (cost saving)      │
+│    Trade-off: Not queryable with SQL (use Athena for Spark)  │
+│                                                                 │
+│ Q8: How do you handle PII & compliance (PCI-DSS)?            │
+│ ───────────────────────────────────────────────              │
+│ A: Multi-layered PII protection:                             │
+│    Layer 1: Detect (flag PII fields in Silver layer)         │
+│    Layer 2: Mask (account numbers → ACC1**)                  │
+│    Layer 3: Anonymize (Gold analytics → hash customer IDs)   │
+│    Layer 4: Encrypt (KMS for sensitive columns)              │
+│    Layer 5: Access control (Lake Formation row/column)       │
+│    Layer 6: Audit (CloudTrail + S3 access logs)              │
+│    Result: PCI-DSS Level 3 compliant (no card data exposed)  │
+│                                                                 │
+│ Q9: What happens when data quality checks fail?              │
+│ ────────────────────────────────────────────                 │
+│ A: Automated quarantine & alerting:                          │
+│    Step 1: Failed record → S3 dead-letter queue              │
+│    Step 2: CloudWatch metric triggers SNS alert              │
+│    Step 3: Email to data owner with root cause              │
+│    Step 4: Manual review & fix (source system or rule)       │
+│    Step 5: Reprocess after fix (idempotent, no dupes)        │
+│    Step 6: Audit trail (why failed, who fixed, when)         │
+│    SLA: 95%+ records pass on first try (rest quarantined)    │
+│                                                                 │
+│ Q10: How do you avoid duplicates & ensure idempotency?       │
+│ ──────────────────────────────────────────────              │
+│ A: Multiple layers of deduplication:                         │
+│    Layer 1: Source dedup (fetch only new since last cursor)  │
+│    Layer 2: Window function dedup (PySpark over transaction) │
+│    Layer 3: DynamoDB lookup (check if already processed)     │
+│    Layer 4: Batch reconciliation (count vs previous)         │
+│    Idempotency: Reprocessing same batch = same result        │
+│    (handled by dedup logic, never double-counts)             │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│ COST OPTIMIZATION SUMMARY                                       │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│ Service          │ Monthly Cost  │ Optimization              │
+│ ━━━━━━━━━━━━━━━┼───────────────┼─────────────────────────  │
+│ S3 Storage       │ $150-200      │ Glacier after 90d         │
+│ Glue Jobs        │ $2,000-3,000  │ Auto-scaling DPU, spot    │
+│ Lambda           │ $500-800      │ Concurrent execution      │
+│ Athena Queries   │ $400-600      │ Parquet, partitioning     │
+│ DynamoDB         │ $200-300      │ On-demand, TTL cleanup    │
+│ Firehose         │ $200-300      │ Batch size tuning         │
+│ EventBridge      │ $50-100       │ Efficient filtering       │
+│ CloudWatch       │ $100-150      │ Log retention 7 days      │
+│                                                                 │
+│ TOTAL: $3,600-5,350 per month (vs $15K+ for Redshift)         │
+│                                                                 │
+│ ROI: 60% cheaper than traditional data warehouse              │
+│ Savings increase with: Data retention, query volume           │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+
+INTERVIEW CLOSING STATEMENT:
+═══════════════════════════════════════════════════════════════════
+
+"This architecture is built on serverless AWS services that scale automatically 
+with your transaction volume. We use ELT (not ETL) to keep raw data immutable for 
+audit compliance, process data efficiently through Glue jobs, and enforce security 
+at multiple layers—IAM, Lake Formation, KMS, and CloudTrail.
+
+For real-time payment execution, we use Lambda + DynamoDB for sub-10ms lookups. 
+For analytics, we anonymize the curated data and expose it via Athena/QuickSight 
+to avoid PII exposure.
+
+The entire pipeline is orchestrated by Step Functions with error handling, retries, 
+and dead-letter queues. Every transformation is lineage-tracked via Glue Catalog, 
+enabling compliance audits. Cost is 60% lower than traditional warehouses while 
+maintaining 99.9% availability and handling 3-5M transactions/day."
+
+═══════════════════════════════════════════════════════════════════
